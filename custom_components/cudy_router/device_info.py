@@ -15,8 +15,25 @@ from homeassistant.helpers.device_registry import (
 )
 from homeassistant.helpers.entity_registry import async_get as async_get_entity_registry
 
-from .const import DOMAIN, MODULE_LAN, MODULE_MESH, MODULE_SYSTEM, MODULE_WAN
-from .device_tracking import format_mac, normalize_mac
+from .const import (
+    DOMAIN,
+    MODULE_DEVICES,
+    MODULE_LAN,
+    MODULE_MESH,
+    MODULE_SYSTEM,
+    MODULE_WAN,
+    OPTIONS_DEVICELIST,
+    OPTIONS_TRACKED_DEVICE_MACS,
+    SECTION_DEVICE_LIST,
+    SECTION_MESH_DEVICES,
+)
+from .device_tracking import (
+    configured_device_ids,
+    configured_tracked_macs,
+    format_mac,
+    normalize_device_identifier,
+    normalize_mac,
+)
 
 _CLIENT_ENTITY_DOMAINS = {"sensor", "switch", "device_tracker"}
 
@@ -608,3 +625,52 @@ def _async_cleanup_stale_client_entities(
         ):
             continue
         device_registry.async_remove_device(device.id)
+
+
+def device_removal_allowed(
+    config_entry: Any,
+    coordinator_data: dict[str, Any] | None,
+    identifiers: set[tuple[str, str]],
+    names: tuple[str | None, ...] = (),
+) -> bool:
+    """Return whether a device may be removed from this config entry.
+
+    The router itself is never removable. Client and mesh devices can only be
+    removed once they are gone from the router, and clients the user selected
+    in the options must be unselected first, otherwise the integration would
+    recreate them on the next refresh or reload.
+    """
+    entry_id = config_entry.entry_id
+    client_prefix = f"{entry_id}-device-"
+    mesh_prefix = f"{entry_id}-mesh-"
+    data = coordinator_data or {}
+
+    for domain, identifier in identifiers:
+        if domain != DOMAIN:
+            continue
+
+        if identifier == entry_id:
+            return False
+
+        if identifier.startswith(mesh_prefix):
+            mesh_mac = normalize_mac(identifier.removeprefix(mesh_prefix))
+            mesh_devices = (data.get(MODULE_MESH) or {}).get(SECTION_MESH_DEVICES) or {}
+            if any(normalize_mac(str(mac)) == mesh_mac for mac in mesh_devices):
+                return False
+
+        if identifier.startswith(client_prefix):
+            client_mac = normalize_mac(identifier.removeprefix(client_prefix))
+            connected = (data.get(MODULE_DEVICES) or {}).get(SECTION_DEVICE_LIST) or []
+            if any(normalize_mac(device.get("mac")) == client_mac for device in connected):
+                return False
+
+            options = getattr(config_entry, "options", None) or {}
+            if client_mac in configured_tracked_macs(options.get(OPTIONS_TRACKED_DEVICE_MACS)):
+                return False
+            selected_ids = configured_device_ids(options.get(OPTIONS_DEVICELIST))
+            if client_mac in selected_ids:
+                return False
+            if any(name and normalize_device_identifier(name) in selected_ids for name in names):
+                return False
+
+    return True
