@@ -25,6 +25,7 @@ from homeassistant.exceptions import (
     HomeAssistantError,
 )
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.device_registry import DeviceEntry
 
 from .const import (
     DOMAIN,
@@ -42,6 +43,7 @@ from .device_info import (
     async_cleanup_stale_client_entities,
     async_cleanup_stale_tracker_entities,
     async_register_router_device,
+    device_removal_allowed,
     known_client_devices,
     known_tracker_clients,
 )
@@ -545,6 +547,19 @@ async def _async_setup_services(hass: HomeAssistant) -> None:
         handle_generate_debug_report,
         SERVICE_GENERATE_DEBUG_REPORT_SCHEMA,
         supports_response=SupportsResponse.ONLY if SupportsResponse is not None else None,
+    )
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: ConfigEntry, device_entry: DeviceEntry
+) -> bool:
+    """Allow removing a client or mesh device that is no longer on the router."""
+    coordinator = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+    return device_removal_allowed(
+        entry,
+        getattr(coordinator, "data", None),
+        set(device_entry.identifiers),
+        (device_entry.name, device_entry.name_by_user),
     )
 
 
