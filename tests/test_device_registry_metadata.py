@@ -967,3 +967,41 @@ def test_device_info_avoids_deprecated_device_registry_access() -> None:
     assert "devices.values()" not in source
     assert "devices.get(" not in source
     assert '"config_entries"' not in source
+
+
+def test_device_registration_never_reads_device_info_like_a_dict(monkeypatch) -> None:
+    """Home Assistant 2027.12 removes dict-style access and `**` unpacking of DeviceInfo."""
+
+    class _NotAMapping:
+        def __init__(self, **kwargs) -> None:
+            self.__dict__.update(kwargs)
+
+    calls = []
+
+    class _Registry:
+        def async_get_or_create(self, **kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(id="device-1")
+
+    monkeypatch.setattr(device_info, "DeviceInfo", _NotAMapping)
+    monkeypatch.setattr(device_info, "async_get_device_registry", lambda hass: _Registry())
+    monkeypatch.setattr(
+        device_info,
+        "async_get_entity_registry",
+        lambda hass: SimpleNamespace(async_get_entity_id=lambda *args: None),
+    )
+    coordinator = _coordinator({})
+
+    device_info.async_register_router_device(None, coordinator)
+    device_info.async_ensure_client_entity_device(
+        None,
+        coordinator.config_entry,
+        "sensor",
+        "unique-id",
+        {"hostname": "TV", "mac": "AA:BB:CC:DD:EE:42"},
+    )
+
+    assert calls[0]["identifiers"] == {("cudy_router", "entry-1")}
+    assert calls[1]["identifiers"] == {("cudy_router", "entry-1-device-aabbccddee42")}
+    assert calls[1]["name"] == "TV"
+    assert calls[1]["connections"] == {("mac", "aa:bb:cc:dd:ee:42")}
