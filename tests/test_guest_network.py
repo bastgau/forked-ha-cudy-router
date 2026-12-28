@@ -303,3 +303,14 @@ def test_sensor_setup_adds_guest_client_count_when_enabled(monkeypatch) -> None:
     guest_sensor = next(entity for entity in added if entity.unique_id == "entry123-devices-guest_clients")
     assert guest_sensor.native_value == 0
     assert guest_sensor.extra_state_attributes == {"guests": []}
+
+
+def test_devices_status_reads_hyphenated_wifi_labels() -> None:
+    """Newer firmware labels the band rows "Wi-Fi" instead of "WiFi"."""
+    html = _fixture_text("devices", "devices_status_guest.html").replace("G WiFi", "G Wi-Fi")
+
+    parsed = parser.parse_devices_status(html)
+
+    assert parsed["wifi_2g_clients"]["value"] == 13
+    assert parsed["wifi_5g_clients"]["value"] == 0
+    assert parsed["wifi_6g_clients"]["value"] == 2

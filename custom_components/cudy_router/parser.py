@@ -1138,6 +1138,7 @@ def parse_devices_status(input_html: str) -> dict[str, Any]:
             "WLAN 2.4G",
             "Wi-Fi 2.4G",
             "2.4G WiFi",  # Cudy P5 format
+            "2.4G Wi-Fi",  # Hyphenated label on newer firmware
         ),
     )
     wifi_5g = _first_int(
@@ -1154,9 +1155,10 @@ def parse_devices_status(input_html: str) -> dict[str, Any]:
             "WLAN 5G",
             "Wi-Fi 5G",
             "5G WiFi",  # Cudy P5 format
+            "5G Wi-Fi",  # Hyphenated label on newer firmware
         ),
     )
-    wifi_6g = _first_int(raw_data, ("6G WiFi", "6G Clients", "6GHz Clients", "Wi-Fi 6G"))
+    wifi_6g = _first_int(raw_data, ("6G WiFi", "6G Wi-Fi", "6G Clients", "6GHz Clients", "Wi-Fi 6G"))
     wired = as_int(raw_data.get("Wired"))
     mesh = as_int(raw_data.get("Mesh"))
     # Guest rows such as "2.4G Guest Network" only appear while guests are connected

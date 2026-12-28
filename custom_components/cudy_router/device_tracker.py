@@ -137,6 +137,13 @@ class CudyRouterDeviceTracker(
     # Trackers only exist for clients the user chose to track, so keep them
     # enabled even though ScannerEntity now defaults to disabled.
     _attr_entity_registry_enabled_default = True
+    # These attributes change on every poll (up to ~3100 times/7d) while the
+    # tracked home/away state itself rarely changes, so keep them out of the
+    # recorder's history to avoid disproportionate database growth. They stay
+    # live on the entity via extra_state_attributes.
+    _unrecorded_attributes = frozenset(
+        {"up_speed", "down_speed", "signal", "online_time"}
+    )
 
     def __init__(
         self,

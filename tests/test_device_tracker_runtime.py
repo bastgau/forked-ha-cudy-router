@@ -74,6 +74,32 @@ def test_selected_offline_tracker_is_still_created_without_a_name(monkeypatch) -
     assert added[0].is_connected is False
 
 
+def test_tracker_excludes_high_churn_attributes_from_recorder_history() -> None:
+    """Noisy per-poll attributes should be opted out of recorder history."""
+    assert device_tracker.CudyRouterDeviceTracker._unrecorded_attributes == frozenset(
+        {"up_speed", "down_speed", "signal", "online_time"}
+    )
+
+
+def test_tracker_still_exposes_unrecorded_attributes_live(monkeypatch) -> None:
+    """Attributes excluded from history should still be visible on the live entity."""
+    laptop = {
+        **LAPTOP,
+        "up_speed": "1.2 Mbps",
+        "down_speed": "3.4 Mbps",
+        "signal": "-55 dBm",
+        "online_time": "2h 15m",
+    }
+    added, _ensured = _set_up(
+        monkeypatch,
+        [laptop],
+        {const.OPTIONS_AUTO_ADD_DEVICE_TRACKERS: True},
+    )
+
+    assert len(added) == 1
+    assert added[0].extra_state_attributes == laptop
+
+
 def _tracker_entry(entity_id: str, mac: str, config_entry_id: str) -> SimpleNamespace:
     return SimpleNamespace(
         entity_id=entity_id,
